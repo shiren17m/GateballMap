@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ゲートボール作戦ボード</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; touch-action: none; }
+        body { font-family: sans-serif; background: #222; color: #fff; display: flex; flex-direction: column; align-items: center; height: 100vh; overflow: hidden; }
+        
+        /* コート（22m x 17m） */
+        #court-wrapper {
+            position: relative;
+            margin: auto 0;
+            background: #1b5e20;
+            border: 2px solid #fff;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            --meter-px: 20px; 
+            width: calc(22 * var(--meter-px));
+            height: calc(17 * var(--meter-px));
+        }
+
+        /* インサイドライン（20m x 15m） */
+        #inside-line {
+            position: absolute;
+            top: var(--meter-px);
+            left: var(--meter-px);
+            right: var(--meter-px);
+            bottom: var(--meter-px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+        
+        /* 【ゲート基本】幅22cm、ポールの太さ1cm / 最低幅44px制限 */
+        .gate { 
+            position: absolute; 
+            width: calc(0.22 * var(--meter-px)); 
+            height: calc(0.01 * var(--meter-px)); 
+            min-width: 44px;  
+            min-height: 1px;  
+            background: #ffeb3b; 
+            transform: translate(-50%, -50%); 
+            z-index: 2; 
+        }
+        
+        /* 縦向きゲート用 */
+        .gate.vertical {
+            transform: translate(-50%, -50%) rotate(90deg);
+        }
+        
+        /* 【ゴールポール】直径2cm / 最低4px制限 */
+        .pole { 
+            position: absolute; 
+            width: calc(0.02 * var(--meter-px)); 
+            height: calc(0.02 * var(--meter-px)); 
+            min-width: 4px;   
+            min-height: 4px; 
+            background: #ff5252; 
+            border-radius: 50%; 
+            transform: translate(-50%, -50%); 
+            z-index: 2; 
+        }
+        
+        /* スタートエリア */
+        .start-area { 
+            position: absolute; 
+            border: 1px dashed rgba(255,255,255,0.7); 
+            transform: translate(50%, 50%); 
+            background: rgba(255,255,255,0.1); 
+        }
+        
+        /* 【玉】直径75mm / 最低15px制限 */
+        .ball {
+            position: absolute;
+            width: calc(0.075 * var(--meter-px));
+            height: calc(0.075 * var(--meter-px));
+            min-width: 15px;  
+            min-height: 15px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: calc(0.25 * var(--meter-px)); 
+            font-weight: bold;
+            color: #fff;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            cursor: grab;
+        }
+        .ball:active { cursor: grabbing; }
+        .ball.red { background-color: #d32f2f; border: 1px solid #fff; }
+        .ball.white { background-color: #ffffff; color: #333; border: 1px solid #333; }
+
+        /* 操作パネル */
+        #panel { 
+            width: 100%; 
+            padding: 8px; 
+            background: #111; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            gap: 12px; 
+            border-top: 1px solid #444; 
+            z-index: 20; 
+        }
+        .ball-selector { display: flex; gap: 4px; }
+        
+        .btn-ball { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 13px; cursor: pointer; }
+        .btn-ball.red { background: #d32f2f; color: #fff; }
+        .btn-ball.white { background: #fff; color: #333; }
+        .btn-ball.selected { border-color: #ffeb3b; transform: scale(1.1); box-shadow: 0 0 8px #ffeb3b; }
+        
+        .btn-action { padding: 6px 12px; background: #333; border: 1px solid #555; color: #fff; border-radius: 4px; font-size: 12px; cursor: pointer; }
+        .btn-action:active { background: #444; }
+    </style>
+</head>
+<body>
+
+    <div id="court-wrapper">
+        <div id="inside-line">
+            <div class="gate" style="bottom: calc(4 * var(--meter-px)); right: calc(2 * var(--meter-px));"></div>
+            <div class="gate vertical" style="top: calc(2 * var(--meter-px)); left: calc(8 * var(--meter-px));"></div>
+            <div class="gate vertical" style="bottom: calc(2 * var(--meter-px)); left: calc(10 * var(--meter-px));"></div>
+            <div class="pole" style="top: calc(7.5 * var(--meter-px)); left: calc(10 * var(--meter-px));"></div>
+            <div class="start-area" style="bottom: 0; right: calc(2 * var(--meter-px)); width: calc(2 * var(--meter-px)); height: var(--meter-px);"></div>
+        </div>
+    </div>
+
+    <div id="panel">
+        <div class="ball-selector">
+            <div class="btn-ball red" data-type="red" data-num="1">1</div>
+            <div class="btn-ball red" data-type="red" data-num="3">3</div>
+            <div class="btn-ball red" data-type="red" data-num="5">5</div>
+            <div class="btn-ball red" data-type="red" data-num="7">7</div>
+            <div class="btn-ball red" data-type="red" data-num="9">9</div>
+            <div class="btn-ball white" data-type="white" data-num="2">2</div>
+            <div class="btn-ball white" data-type="white" data-num="4">4</div>
+            <div class="btn-ball white" data-type="white" data-num="6">6</div>
+            <div class="btn-ball white" data-type="white" data-num="8">8</div>
+            <div class="btn-ball white" data-type="white" data-num="10">10</div>
+        </div>
+        <button class="btn-action" id="btn-clear">クリア</button>
+    </div>
+
+    <script>
+        const wrapper = document.getElementById('court-wrapper');
+        const buttons = document.querySelectorAll('.btn-ball');
+        const btnClear = document.getElementById('btn-clear');
+        
+        let selectedBallInfo = null;
+        let draggingBall = null;
+
+        function resizeCourt() {
+            const maxWidth = window.innerWidth * 0.98;
+            const maxHeight = window.innerHeight * 0.85; 
+            
+            let meterPx = maxWidth / 22;
+            if (meterPx * 17 > maxHeight) {
+                meterPx = maxHeight / 17;
+            }
+            
+            wrapper.style.setProperty('--meter-px', `${meterPx}px`);
+            wrapper.style.width = `${meterPx * 22}px`;
+            wrapper.style.height = `${meterPx * 17}px`;
+            
+            document.querySelectorAll('.ball').forEach(ball => {
+                ball.style.fontSize = `calc(0.25 * var(--meter-px))`;
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', resizeCourt);
+        window.addEventListener('resize', resizeCourt);
+        resizeCourt();
+
+        buttons.forEach(btn => {
+            btn.addEventListener('pointerdown', (e) => {
+                e.stopPropagation(); 
+                buttons.forEach(b => b.classList.remove('selected'));
+                if (selectedBallInfo && selectedBallInfo.num === btn.dataset.num) {
+                    selectedBallInfo = null;
+                } else {
+                    btn.classList.add('selected');
+                    selectedBallInfo = { type: btn.dataset.type, num: btn.dataset.num };
+                }
+            });
+        });
+
+        wrapper.addEventListener('pointerdown', (e) => {
+            // すでに置いてある玉を触った（ドラッグ開始）時は何もしない
+            if (e.target.classList.contains('ball')) {
+                draggingBall = e.target;
+                return;
+            }
+            
+            // 下のボタンが選ばれていなければ配置しない
+            if (!selectedBallInfo) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            const meterPx = parseFloat(wrapper.style.getPropertyValue('--meter-px'));
+            
+            const xM = (e.clientX - rect.left) / meterPx;
+            const yM = (e.clientY - rect.top) / meterPx;
+
+            // 同じ番号の玉がすでにコートにあれば削除して上書き
+            const oldBall = wrapper.querySelector(`.ball[data-num="${selectedBallInfo.num}"]`);
+            if (oldBall) oldBall.remove();
+
+            const ball = document.createElement('div');
+            ball.className = `ball ${selectedBallInfo.type}`;
+            ball.dataset.num = selectedBallInfo.num;
+            ball.innerText = selectedBallInfo.num;
+            
+            ball.dataset.xM = xM;
+            ball.dataset.yM = yM;
+            ball.style.left = `calc(${xM} * var(--meter-px))`;
+            ball.style.top = `calc(${yM} * var(--meter-px))`;
+
+            // ダブルクリックで個別削除
+            ball.addEventListener('dblclick', (event) => {
+                event.stopPropagation();
+                ball.remove();
+            });
+
+            wrapper.appendChild(ball);
+            draggingBall = ball; 
+
+            // 【追加】玉を配置したら、選択状態を完全にクリアする
+            selectedBallInfo = null;
+            buttons.forEach(b => b.classList.remove('selected'));
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!draggingBall) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            const meterPx = parseFloat(wrapper.style.getPropertyValue('--meter-px'));
+            
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+
+            if (x < 0) x = 0;
+            if (x > rect.width) x = rect.width;
+            if (y < 0) y = 0;
+            if (y > rect.height) y = rect.height;
+
+            const xM = x / meterPx;
+            const yM = y / meterPx;
+
+            draggingBall.dataset.xM = xM;
+            draggingBall.dataset.yM = yM;
+            draggingBall.style.left = `calc(${xM} * var(--meter-px))`;
+            draggingBall.style.top = `calc(${yM} * var(--meter-px))`;
+        });
+
+        window.addEventListener('pointerup', () => {
+            draggingBall = null;
+        });
+
+        btnClear.addEventListener('pointerdown', () => {
+            wrapper.querySelectorAll('.ball').forEach(b => b.remove());
+        });
+    </script>
+</body>
+</html>
